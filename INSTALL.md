@@ -1,27 +1,30 @@
-# Nothing OS V8 — Ubuntu installer (experimental)
+# Install NOS5 V8.1 Beta 1
 
-**Status: archive backup, not a validated general-purpose ROM release.** Do not advertise as compatible with every Pixel 10. This installer is deliberately gated until the maintainer has validated the archived images, source firmware and a clean install on physical hardware.
+## 1. Check compatibility
 
-## Requirements
+This is an experimental private tester release. Full installation from another ROM is not yet hardware-tested. Do not proceed on an unsupported device or without an off-device backup and a known-compatible stock recovery option.
 
-- Ubuntu Linux, current official Google Android SDK Platform-Tools (`fastboot` on PATH), Python 3, GNU coreutils, tar and gzip.
-- Pixel 10 (`frankel`), already unlocked, started in bootloader Fastboot mode, one device connected. The original V8 layout is slot B only; never switch slots merely to satisfy this requirement.
-- All three archive parts, SHA256SUMS and NothingOS-V8-frankel-supplement.tar.gz from the same private GitHub prerelease, sufficient local storage for the extracted raw images, an off-device backup and access to carrier eSIM reactivation.
+Supported test baseline: Pixel 10 (frankel), already unlocked, active slot B, bootloader `deepspace-17.4-16433848`, baseband `g5400i-260818-261007-B-16536938`, no pending snapshots. Do not downgrade firmware, switch slots just to meet these requirements, or relock the bootloader. Firmware matching alone does not guarantee rollback compatibility.
 
-## Read-only preflight
+## 2. Get the installer
 
-Download `install-ubuntu.sh` from this repository and the three archive parts, SHA256SUMS and NothingOS-V8-frankel-supplement.tar.gz from the same release. Keep the script next to this document and run:
+Open [V8.1 Beta 1](https://github.com/cashhwocky/NothingOS-frankel/releases/tag/v8.1-beta1). Download only `nothingos-installer_0.5.0_all.deb`. If the release is unavailable, ask the maintainer for access; do not use the older backup installer.
+
+On Ubuntu, install the package from your Downloads directory:
 
 ```bash
-bash install-ubuntu.sh --check /path/to/archive-directory
+cd ~/Downloads
+sudo apt install ./nothingos-installer_0.5.0_all.deb
 ```
 
-This checks the pinned archive manifest, all three archive hashes, four supplementary image hashes, device model, unlock state and firmware identifiers without writing device partitions. A successful preflight does not establish flash compatibility.
+Install current [official Android Platform-Tools](https://developer.android.com/tools/releases/platform-tools) and ensure fastboot is on PATH. Authenticate GitHub CLI with `gh auth login` using your own authorized account. Allow sufficient free storage for downloaded and extracted images (at least 25 GB recommended).
 
-## Flashing is not enabled in this draft
+## 3. Installation
 
-The `--flash` path requires a maintainer-provided `validated-firmware.tsv` beside the script, with a matching archive manifest SHA256, bootloader version, baseband version and slot B. No validated entries are currently shipped. Do not create an entry solely because the device passes the preflight. Before enabling a release, establish the actual source image provenance and rollback compatibility, verify all boot and vendor images and their AVB configuration, confirm dynamic-partition capacity and snapshot state, and test the recovery plan and clean installation on a physical device. Review the script and test it with mocked Fastboot first. Matching firmware identifiers alone do not establish every slot's rollback state.
+Open Nothing OS Installer from the Ubuntu applications menu. Connect the phone in bootloader Fastboot mode (Power + Volume Down on a powered-off phone). Choose Install NOS5. The app downloads and checks the ROM and exact beta patch, verifies the device baseline, then requests explicit wipe consent. If the app refuses to continue, do not bypass its checks. The installer will not delete the other slot to make space.
 
-The draft includes six logical images (system, product, system_ext, vendor, system_dlkm and vendor_dlkm) and eight boot/metadata images, including vbmeta_vendor. pvmfw is backup-only and is never flashed; verify the installed pvmfw baseline independently. The draft will require the exact CLEAN INSTALL phrase before any partition writes. It never flashes bootloader or radio firmware, raw super metadata, deletes alternate-slot partitions, switches slots, unlocks or relocks the bootloader. It stops on a failed command; a partial flash may still need recovery. Do not reboot blindly after failure. No dirty-flash path is provided. Nothing OS telephony and eSIM behavior must be tested before labeling this a daily-driver release.
+All personal data will be erased. A failed partial installation can require recovery. Keep the USB connection stable. The complete fresh-install path remains experimental.
 
-Keep the existing backup private until proprietary redistribution permissions and contents are reviewed. Do not add device-specific personal data or signing keys to releases.
+## 4. After setup
+
+AT&T eSIM detection without manual DSDS activation was confirmed on the maintainer's existing V8 installation after a factory reset. Test calls, SMS, mobile data and reboot stability; report any issues privately. Do not erase the eSIM to troubleshoot. Quick Share is unverified.
