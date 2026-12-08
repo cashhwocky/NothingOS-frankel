@@ -50,18 +50,20 @@ printf "Bootloader: %s\nBaseband: %s\nCurrent slot: %s\nSnapshot status: %s\n" "
 # No running-ROM fingerprint check: bootloader Fastboot is sufficient for this preflight.
 if [[ "$MODE" == --check ]]; then
   echo "Archive and observed firmware baseline match. No partition writes performed."
-  echo "Final image, rollback and allocation qualification is still required before installation."
+  echo "Fresh installation from a different ROM is experimental; matching firmware alone does not guarantee rollback compatibility."
+fi
+# The beta manifest pins the exact locally hardware-tested product image, not a general compatibility certification.
+[[ -f "$HERE/beta-firmware.tsv" ]] || fail "Missing beta release manifest; flashing is unavailable."
+row="$(awk -F "\t" -v a="$ARCHIVE_MANIFEST" -v b="$BL" -v r="$RADIO" '$1==a && $2==b && $3==r && $4=="b" && NF==6 {print $5, $6}' "$HERE/beta-firmware.tsv")"
+read -r DELTA_HASH PATCHED_HASH EXTRA <<< "$row"
+[[ "$DELTA_HASH" =~ ^[0-9a-f]{64}$ && "$PATCHED_HASH" =~ ^[0-9a-f]{64}$ && -z "$EXTRA" ]] || fail "No matching beta image for this configuration."
+DELTA="$ROOT/product-dsds.blocks.gz"
+[[ -f "$DELTA" ]] || fail "Missing beta product patch."
+printf "%s  %s\n" "$DELTA_HASH" "$DELTA" | sha256sum -c -
+if [[ "$MODE" == --check ]]; then
+  echo "Beta patch verified; no partition writes performed."
   exit 0
 fi
-# A qualified row binds the base archive, firmware, slot, delta and resulting image.
-[[ -f "$HERE/validated-firmware.tsv" ]] || fail "The DSDS-fixed ROM is not qualified for installation yet."
-row="$(awk -F "\t" -v a="$ARCHIVE_MANIFEST" -v b="$BL" -v r="$RADIO" '$1==a && $2==b && $3==r && $4=="b" && NF==6 {print $5, $6}' "$HERE/validated-firmware.tsv")"
-read -r DELTA_HASH PATCHED_HASH EXTRA <<< "$row"
-[[ "$DELTA_HASH" =~ ^[0-9a-f]{64}$ && "$PATCHED_HASH" =~ ^[0-9a-f]{64}$ && -z "$EXTRA" ]] || fail "No uniquely qualified DSDS image for this configuration."
-command -v xdelta3 >/dev/null || fail "Install xdelta3."
-DELTA="$ROOT/product-dsds.xdelta"
-[[ -f "$DELTA" ]] || fail "Missing qualified DSDS delta."
-printf "%s  %s\n" "$DELTA_HASH" "$DELTA" | sha256sum -c -
 echo "=== Extract ROM into a new local directory ==="
 WORK="$(mktemp -d "$ROOT/extracted.XXXXXX")"
 printf "Extraction directory: %s\n" "$WORK"
@@ -70,8 +72,8 @@ ROM="$WORK/NothingOS-V8-Clean"
 BOOT="$WORK/ubuntu-touch-frankel/native-port/frankel-backup-20261208-023641"
 (cd "$ROM" && sha256sum -c SHA256SUMS)
 (cd "$BOOT" && sha256sum -c SHA256SUMS)
-# Reconstruct and verify the qualified patched product, leaving the archive intact.
-xdelta3 -d -s "$ROM/images/product.img" "$DELTA" "$WORK/product-dsds.img"
+# Reconstruct and verify the exact locally tested product, leaving the archive intact.
+python3 "$HERE/rom-block-delta.py" apply "$ROM/images/product.img" "$DELTA" "$WORK/product-dsds.img"
 printf "%s  %s\n" "$PATCHED_HASH" "$WORK/product-dsds.img" | sha256sum -c -
 [[ "$(stat -c%s "$WORK/product-dsds.img")" == "$(stat -c%s "$ROM/images/product.img")" ]] || fail "Patched image size differs."
 mkdir "$WORK/supplement"
@@ -100,7 +102,7 @@ with open(p, "rb") as f:
 if os.path.getsize(p)%4096: sys.exit("Image is not block-aligned.")
 PY
 done
-echo "WARNING: ALL PERSONAL DATA WILL BE ERASED. Back up files and ensure eSIM reactivation is available."
+echo "EXPERIMENTAL BETA: full installation from another ROM has not been validated. All personal data will be erased. Back up files and ensure eSIM reactivation and compatible stock recovery are available."
 read -r -p "Type CLEAN INSTALL to continue: " consent
 [[ "$consent" == "CLEAN INSTALL" ]] || fail "Cancelled."
 wait_mode() { local want="$1"; for ((i=0;i<30;i++)); do if [[ "$(getvar is-userspace || true)" == "$want" ]]; then return; fi; sleep 2; done; fail "Device did not enter expected Fastboot mode."; }
@@ -139,4 +141,5 @@ for p in "${PHYSICAL[@]}"; do "${FB[@]}" flash "${p}_b" "$(bootimage "$p")"; don
 "${FB[@]}" -w
 # No bootloader/radio/super metadata flash, slot switch, or relock.
 echo "Flash and wipe commands completed. Boot is not yet verified."
-echo "Reboot manually from Fastboot only after reviewing successful output."
+"${FB[@]}" reboot
+echo "Reboot requested. Verify Android boots and test cellular."
