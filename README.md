@@ -4,16 +4,9 @@ An experimental Android 17 Nothing OS port for Google Pixel 10 (`frankel`). The 
 
 ## Ubuntu desktop app
 
-The graphical **Nothing OS Installer** provides download and verification, a live log, guided DSDS recovery, and a guarded clean-install button. It runs without root; install current Android SDK Platform-Tools and authorize ADB on the phone when using the postboot tool. Sign in to GitHub CLI with an account that has access to this private repository.
+Download the newest `.deb` from the [private prerelease](https://github.com/cashhwocky/NothingOS-frankel/releases/tag/v8-backup-20261208-090930), install it, and open **NOS5 Installer** (listed as Nothing OS Installer in the app menu). Version 0.2.0 simplifies the interface to one **Install NOS5** button, automatic reuse of downloaded archives, and technical details in the Help menu. The label NOS5 is the requested UI branding, not a newly verified ROM version.
 
-```bash
-gh repo clone cashhwocky/NothingOS-frankel
-cd NothingOS-frankel
-bash build-desktop-deb.sh
-sudo apt install ./dist/nothingos-installer_0.1.0_all.deb
-```
-
-Launch **Nothing OS Installer** from Ubuntu's app menu, or run `nothingos-installer`. The app remains experimental: Clean install is disabled while the validated firmware manifest is absent. The DSDS helper is usable on an already booted device; it does not modify the ROM default. No hardware or graphical runtime test has been completed.
+This is a developer preview. The install action clearly reports that installation is not available until the firmware qualification manifest exists, without downloading or writing anything. A future qualified build will automatically verify and then ask for explicit wipe consent. The DSDS helper is in Help > Cellular setup (after boot). The ROM's automatic DSDS default and general-purpose flashing are still unverified. No hardware or GUI runtime testing of version 0.2.0 has been completed.
 
 ## Ubuntu quick start
 
