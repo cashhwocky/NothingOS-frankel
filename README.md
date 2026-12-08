@@ -1,19 +1,36 @@
-# NOS5 V8.1 for Pixel 10
+# Nothing OS 5 for Pixel 10
 
-Experimental Nothing OS port on Android 17 for Pixel 10 (`frankel`). Private tester builds only; do not redistribute proprietary images without permission.
+**V8.1 Beta 1 • Android 17 • Pixel 10 (frankel)**
 
-## V8.1 beta 1
+An experimental Nothing OS port with automatic eSIM detection.
 
-The maintainer reported successful boot and automatic AT&T eSIM detection after flashing the locally patched product image and performing a factory reset. The patch sets `persist.radio.multisim.config=dsds`. Calls, data stability, IMS, eSIM toggling and Quick Share remain unverified. The entire fresh-install desktop workflow has not yet been hardware-tested.
+## Start here
 
-The private beta release is prepared by `publish-beta.sh` on the maintainer's PC. It verifies the original image and exact tested product image, builds a small block delta, reconstructs and compares it byte-for-byte, pins both hashes into the Ubuntu .deb and creates the private prerelease. No image is rebuilt from scratch for this release.
+[**Download the Ubuntu installer — V8.1 Beta 1**](https://github.com/cashhwocky/NothingOS-frankel/releases/tag/v8.1-beta1)
 
-When published: [V8.1 beta 1](https://github.com/cashhwocky/NothingOS-frankel/releases/tag/v8.1-beta1).
+The download becomes available once the maintainer publishes the private beta. If the link is unavailable, the beta has not been published or your account does not have access. Do not download older installer builds from the backup release.
 
-## Installer scope
+You only need the `nothingos-installer_0.5.0_all.deb` file. The installer handles the ROM archive and cellular patch downloads.
 
-The beta .deb has one Install NOS5 action. It downloads the pinned original archive and beta patch from the private repository, verifies their integrity, checks the Fastboot device and asks for explicit clean-install consent. It does not require the previous ROM to be Nothing OS. Install current official Android Platform-Tools on PATH and authenticate GitHub CLI with repository access. Development builds without the beta manifest cannot flash.
+## Before you install
 
-Only an already unlocked frankel on the observed slot-B bootloader `deepspace-17.4-16433848` and baseband `g5400i-260818-261007-B-16536938` baseline, with no pending snapshots, is accepted. Matching firmware identifiers do not guarantee rollback, installed pvmfw or partition-layout compatibility. Fresh installation from another ROM is experimental and must be tested before broad distribution. The installer does not delete the alternate slot to free space, downgrade bootloader/radio firmware, unlock, relock or switch slots. Inadequate super space can prevent installation. Clean installation erases all personal data; ensure off-device backup, compatible recovery and eSIM reactivation access.
+This is a limited experimental beta, not a universal or daily-driver release. The previous ROM does not need to be Nothing OS, but the complete fresh-install workflow has not yet been hardware-tested.
 
-The original archive is retained at [V8 backup](https://github.com/cashhwocky/NothingOS-frankel/releases/tag/v8-backup-20261208-090930). Older installer packages are obsolete. 
+- Pixel 10 (`frankel`) with an already unlocked bootloader.
+- Slot B, bootloader `deepspace-17.4-16433848`, baseband `g5400i-260818-261007-B-16536938`, no pending snapshots.
+- Ubuntu, current official Android Platform-Tools and authenticated GitHub CLI with access to this private repository.
+- Back up personal data and have a compatible stock recovery option and eSIM reactivation access. Installation wipes personal data.
+
+Do not change slots or downgrade firmware to meet these requirements. Matching firmware identifiers alone do not guarantee rollback or partition-layout compatibility.
+
+[Read the installation guide](INSTALL.md)
+
+## What's working?
+
+The maintainer confirmed that the exact patched product image boots and automatically detects AT&T eSIM after a factory reset, without manually enabling DSDS.
+
+Calls, SMS, mobile-data stability, IMS, eSIM toggling, Quick Share, and installation from another ROM remain unverified.
+
+## Maintainers
+
+[Release publishing instructions](MAINTAINER.md). The original V8 backup is retained separately and is not the user download. Keep proprietary images private unless redistribution permission has been obtained.
