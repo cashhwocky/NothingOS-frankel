@@ -4,7 +4,7 @@ set -Eeuo pipefail
 trap 'echo "STOP at line $LINENO: $BASH_COMMAND" >&2' ERR
 fail(){ echo "STOP: $*" >&2; exit 1; }
 MODE="${1:---check}"
-case "$MODE" in --check|--flash|--postboot|--candidate) ;; *) fail "Usage: bash auto-flash.sh [--check|--flash|--postboot|--candidate] [download-directory]";; esac
+case "$MODE" in --check|--flash|--postboot|--candidate|--reinstall) ;; *) fail "Usage: bash auto-flash.sh [--check|--flash|--postboot|--candidate|--reinstall] [download-directory]";; esac
 [[ $# -le 2 ]] || fail "Too many arguments."
 REPO=cashhwocky/NothingOS-frankel
 TAG=v8-backup-20261208-090930
@@ -30,11 +30,21 @@ if [[ "$MODE" == --postboot ]]; then
   exit 0
 fi
 for tool in gh sha256sum tar gzip python3; do command -v "$tool" >/dev/null || fail "Missing $tool"; done
-gh auth status >/dev/null 2>&1 || fail "Authenticate with gh auth login using an account with repository access."
 ROOT="${2:-$HOME/nothingos-v8-release}"; mkdir -p "$ROOT"; ROOT="$(cd "$ROOT" && pwd)"
 [[ -f "$HERE/install-ubuntu.sh" && -f "$HERE/build-dsds-candidate.sh" ]] || fail "Clone the repository; companion scripts must be present."
-echo "Downloading pinned private prerelease (existing files are retained)..."
-gh release download "$TAG" --repo "$REPO" --dir "$ROOT" --pattern "NothingOS-V8-frankel.tar.gz.part*" --pattern SHA256SUMS --pattern NothingOS-V8-frankel-supplement.tar.gz --skip-existing
+missing=0
+for f in NothingOS-V8-frankel.tar.gz.part000 NothingOS-V8-frankel.tar.gz.part001 NothingOS-V8-frankel.tar.gz.part002 SHA256SUMS NothingOS-V8-frankel-supplement.tar.gz; do
+  [[ -f "$ROOT/$f" ]] || missing=1
+done
+if (( missing )); then
+  gh auth status >/dev/null 2>&1 || fail "Authenticate with gh auth login using an account with repository access."
+  echo "Downloading pinned private prerelease (existing files are retained)..."
+  gh release download "$TAG" --repo "$REPO" --dir "$ROOT" --pattern "NothingOS-V8-frankel.tar.gz.part*" --pattern SHA256SUMS --pattern NothingOS-V8-frankel-supplement.tar.gz --skip-existing
+fi
+if [[ "$MODE" == --reinstall ]]; then
+  bash "$HERE/reinstall-v8.sh" "$ROOT"
+  exit 0
+fi
 if [[ "$MODE" == --candidate ]]; then
   cd "$ROOT"
   printf "%s  SHA256SUMS\n" 7efe249137d741db07cc30ce9916cc151fe71e43ecb0bef3b36e1b1be03133f8 | sha256sum -c -
