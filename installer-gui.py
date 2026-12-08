@@ -35,7 +35,7 @@ class App:
         self.log = []
         self.events = queue.Queue()
         self.details = None
-        self.qualified = (HERE / "validated-firmware.tsv").is_file()
+        self.qualified = (HERE / "beta-firmware.tsv").is_file()
         self.folder = cache_folder()
         style = ttk.Style(root)
         style.theme_use("clam")
@@ -67,8 +67,8 @@ class App:
         self.bar = ttk.Progressbar(main,mode="indeterminate",style="Installer.Horizontal.TProgressbar")
         self.bar.pack(fill="x",pady=(6,6))
         self.bar.pack_forget()
-        self.note = tk.Label(main,text=("Developer build • DSDS-fixed image pending qualification" if not self.qualified else
-                                        "Experimental port • firmware checked before installation"),
+        self.note = tk.Label(main,text=("Development build • release manifest missing" if not self.qualified else
+                                        "V8.1 beta • fresh installation experimental"),
                              bg=BG,fg=MUTED,font=("Sans",10),wraplength=415)
         self.note.pack(pady=(4,0))
         menu = tk.Menu(root)
@@ -146,11 +146,11 @@ class App:
                     self.bar.pack_forget()
                     self.button.configure(state="normal")
                     if rc==0 and mode=="--check" and not self.qualified:
-                        self.status.set("Device baseline matches. The cellular-fixed image is not qualified yet; no phone changes made.")
+                        self.status.set("Missing beta release manifest; no phone changes made.")
                     elif rc==0 and mode=="--check":
                         self.status.set("Files verified. The installer will check compatibility before writing.")
                         if messagebox.askyesno("Erase your phone?",
-                            "This clean installation erases all personal data. Confirm your backup, eSIM recovery access, and compatible recovery option. Continue?",
+                            "Experimental beta: installation from a different ROM is untested. This clean installation erases all personal data. Confirm your backup, eSIM recovery access, and compatible stock recovery option. Continue?",
                             icon="warning",default="no"):
                             self.start("--flash")
                         else:
