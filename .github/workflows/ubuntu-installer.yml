@@ -26,6 +26,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          asset="nothingos-installer_0.1.0_${GITHUB_SHA:0:8}_all.deb"
-          cp dist/nothingos-installer_0.1.0_all.deb "dist/$asset"
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(dist/*.deb)
+          test "${#packages[@]}" -eq 1
+          source="${packages[0]}"
+          version="$(dpkg-deb -f "$source" Version)"
+          asset="nothingos-installer_${version}_${GITHUB_SHA:0:8}_all.deb"
+          cp "$source" "dist/$asset"
           gh release upload v8-backup-20261208-090930 "dist/$asset" --repo "$GITHUB_REPOSITORY"
