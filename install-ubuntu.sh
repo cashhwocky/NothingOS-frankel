@@ -44,16 +44,24 @@ SLOT="$(getvar current-slot)"
 SNAPSHOT="$(getvar snapshot-update-status)"
 [[ -n "$BL" && -n "$RADIO" ]] || fail "Cannot identify firmware."
 printf "Bootloader: %s\nBaseband: %s\nCurrent slot: %s\nSnapshot status: %s\n" "$BL" "$RADIO" "$SLOT" "$SNAPSHOT"
+[[ "$SLOT" == b ]] || fail "This port currently supports slot B only. Other layouts have not been qualified."
+[[ "$SNAPSHOT" == none ]] || fail "Finish pending OTA/snapshot operations first."
+[[ "$BL" == deepspace-17.4-16433848 && "$RADIO" == g5400i-260818-261007-B-16536938 ]] || fail "Firmware differs from the observed Android 17 baseline."
+# No running-ROM fingerprint check: bootloader Fastboot is sufficient for this preflight.
 if [[ "$MODE" == --check ]]; then
-  echo "Read-only checks complete. No flash or wipe performed. This does not certify compatibility."
+  echo "Archive and observed firmware baseline match. No partition writes performed."
+  echo "Final image, rollback and allocation qualification is still required before installation."
   exit 0
 fi
-[[ "$SLOT" == b ]] || fail "V8 currently supports only the original slot-B layout; do not switch slots blindly."
-[[ "$SNAPSHOT" == none ]] || fail "Finish pending OTA/snapshot operations first."
-# Format: archive_manifest_sha256<TAB>bootloader<TAB>baseband<TAB>slot
-# Each row must be validated on a real frankel with a known matching firmware baseline.
-[[ -f "$HERE/validated-firmware.tsv" ]] || fail "No maintainer-validated firmware manifest; flashing is disabled."
-awk -F "\t" -v a="$ARCHIVE_MANIFEST" -v b="$BL" -v r="$RADIO" '$1==a && $2==b && $3==r && $4=="b" {ok=1} END {exit !ok}' "$HERE/validated-firmware.tsv" || fail "This archive/firmware/slot combination has not been approved."
+# A qualified row binds the base archive, firmware, slot, delta and resulting image.
+[[ -f "$HERE/validated-firmware.tsv" ]] || fail "The DSDS-fixed ROM is not qualified for installation yet."
+row="$(awk -F "\t" -v a="$ARCHIVE_MANIFEST" -v b="$BL" -v r="$RADIO" '$1==a && $2==b && $3==r && $4=="b" && NF==6 {print $5, $6}' "$HERE/validated-firmware.tsv")"
+read -r DELTA_HASH PATCHED_HASH EXTRA <<< "$row"
+[[ "$DELTA_HASH" =~ ^[0-9a-f]{64}$ && "$PATCHED_HASH" =~ ^[0-9a-f]{64}$ && -z "$EXTRA" ]] || fail "No uniquely qualified DSDS image for this configuration."
+command -v xdelta3 >/dev/null || fail "Install xdelta3."
+DELTA="$ROOT/product-dsds.xdelta"
+[[ -f "$DELTA" ]] || fail "Missing qualified DSDS delta."
+printf "%s  %s\n" "$DELTA_HASH" "$DELTA" | sha256sum -c -
 echo "=== Extract ROM into a new local directory ==="
 WORK="$(mktemp -d "$ROOT/extracted.XXXXXX")"
 printf "Extraction directory: %s\n" "$WORK"
@@ -62,6 +70,10 @@ ROM="$WORK/NothingOS-V8-Clean"
 BOOT="$WORK/ubuntu-touch-frankel/native-port/frankel-backup-20261208-023641"
 (cd "$ROM" && sha256sum -c SHA256SUMS)
 (cd "$BOOT" && sha256sum -c SHA256SUMS)
+# Reconstruct and verify the qualified patched product, leaving the archive intact.
+xdelta3 -d -s "$ROM/images/product.img" "$DELTA" "$WORK/product-dsds.img"
+printf "%s  %s\n" "$PATCHED_HASH" "$WORK/product-dsds.img" | sha256sum -c -
+[[ "$(stat -c%s "$WORK/product-dsds.img")" == "$(stat -c%s "$ROM/images/product.img")" ]] || fail "Patched image size differs."
 mkdir "$WORK/supplement"
 for i in "${!SUP_FILES[@]}"; do
   p="${SUP_FILES[i]}"
@@ -71,7 +83,7 @@ done
 LOGICAL=(system product system_ext vendor system_dlkm vendor_dlkm)
 PHYSICAL=(boot init_boot dtbo vendor_kernel_boot vendor_boot vbmeta vbmeta_system vbmeta_vendor)
 # pvmfw is archived only; compatibility with installed pvmfw must be established separately.
-logicalimage() { case "$1" in system_dlkm|vendor_dlkm) printf "%s\n" "$WORK/supplement/$1.img";; *) printf "%s\n" "$ROM/images/$1.img";; esac; }
+logicalimage() { case "$1" in product) printf "%s\n" "$WORK/product-dsds.img";; system_dlkm|vendor_dlkm) printf "%s\n" "$WORK/supplement/$1.img";; *) printf "%s\n" "$ROM/images/$1.img";; esac; }
 bootimage() { case "$1" in vendor_boot) printf "%s\n" "$ROM/images/vendor_boot.img";; vbmeta_vendor) printf "%s\n" "$WORK/supplement/vbmeta_vendor.img";; *) printf "%s\n" "$BOOT/${1}_b.img";; esac; }
 for p in "${PHYSICAL[@]}"; do
   img="$(bootimage "$p")"; [[ -s "$img" ]] || fail "Missing $img"
