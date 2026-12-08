@@ -9,6 +9,7 @@ on:
       - "auto-flash.sh"
       - "install-ubuntu.sh"
       - "build-dsds-candidate.sh"
+      - "reinstall-v8.sh"
 permissions:
   contents: write
 jobs:
