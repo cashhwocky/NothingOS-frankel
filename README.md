@@ -27,3 +27,9 @@ The installer reads firmware identifiers and verifies the release images without
 [Private V8 archive release](https://github.com/cashhwocky/NothingOS-frankel/releases/tag/v8-backup-20261208-090930) · [Detailed installation notes](INSTALL.md)
 
 Use the current installer from the default branch, rather than the older installer attached to the archived release. Keep a known-compatible official recovery path available.
+
+## Cellular fix: DSDS
+
+On the maintainer's Pixel 10, a clean installation left AT&T on eUICC port 1 while Android was in single-SIM mode. Enabling DSDS in Phone Information restored `NOT_READY,LOADED` and the 5G indicator. After setup and authorized USB debugging, run `adb shell am start -n com.android.phone/.settings.RadioInfo` and enable DSDS if it is off. Confirm with `adb shell 'cmd telecom get-sim-config; getprop gsm.sim.state'`. Do not erase your eSIM. Voice and mobile data still need verification.
+
+`build-dsds-candidate.sh` is an offline candidate builder for a clean-install default of `persist.radio.multisim.config=dsds`. It preserves the original archive and produces a separate image. It is not hardware validated, does not regenerate AVB metadata and does not flash anything. The framework may also need to configure the modem through its multi-SIM service, so a property default alone is not guaranteed. No patched image has been released yet.
