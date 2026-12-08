@@ -2,6 +2,19 @@
 
 An experimental Android 17 Nothing OS port for Google Pixel 10 (`frankel`). The archived images and supplementary kernel modules have passed integrity checks; a general-purpose clean flash has not yet been validated. **Private prerelease; do not redistribute proprietary images without permission.**
 
+## Ubuntu desktop app
+
+The graphical **Nothing OS Installer** provides download and verification, a live log, guided DSDS recovery, and a guarded clean-install button. It runs without root; install current Android SDK Platform-Tools and authorize ADB on the phone when using the postboot tool. Sign in to GitHub CLI with an account that has access to this private repository.
+
+```bash
+gh repo clone cashhwocky/NothingOS-frankel
+cd NothingOS-frankel
+bash build-desktop-deb.sh
+sudo apt install ./dist/nothingos-installer_0.1.0_all.deb
+```
+
+Launch **Nothing OS Installer** from Ubuntu's app menu, or run `nothingos-installer`. The app remains experimental: Clean install is disabled while the validated firmware manifest is absent. The DSDS helper is usable on an already booted device; it does not modify the ROM default. No hardware or graphical runtime test has been completed.
+
 ## Ubuntu quick start
 
 Install current official [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools), Git, and the GitHub CLI. Sign in using `gh auth login` with an account that can access this private repository. Ensure Fastboot is on PATH. Back up the phone and enter bootloader Fastboot (Power + Volume Down). An already unlocked frankel is required.
