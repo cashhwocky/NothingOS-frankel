@@ -44,10 +44,11 @@ fi
 if [[ "$MODE" == --reinstall ]]; then
   fail "The reinstall-only preview is retired. Use the normal Fastboot installation workflow after qualification."
 fi
-if [[ "$MODE" == --flash ]]; then
-  [[ -f "$HERE/validated-firmware.tsv" ]] || fail "DSDS-fixed build is not qualified for flashing."
-  if [[ ! -f "$ROOT/product-dsds.xdelta" ]]; then
-    gh release download "$TAG" --repo "$REPO" --dir "$ROOT" --pattern product-dsds.xdelta --skip-existing
+if [[ "$MODE" == --check || "$MODE" == --flash ]]; then
+  [[ -f "$HERE/beta-firmware.tsv" ]] || fail "Missing published beta manifest. Use the beta release package."
+  if [[ ! -f "$ROOT/product-dsds.blocks.gz" ]]; then
+    gh auth status >/dev/null 2>&1 || fail "Authenticate with gh auth login using an account with repository access."
+    gh release download v8.1-beta1 --repo "$REPO" --dir "$ROOT" --pattern product-dsds.blocks.gz --skip-existing
   fi
 fi
 if [[ "$MODE" == --candidate ]]; then
