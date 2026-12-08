@@ -14,14 +14,16 @@ done
 if [[ -f validated-firmware.tsv ]]; then install -m 0644 validated-firmware.tsv "$pkg/usr/lib/nothingos-installer/"; fi
 cat > "$pkg/DEBIAN/control" <<'EOF'
 Package: nothingos-frankel-installer
-Version: 0.1.0
+Version: 0.2.0
 Architecture: all
 Maintainer: NothingOS frankel project
 Depends: python3, python3-tk, bash, gh, coreutils, tar, gzip, grep, sed
+Conflicts: nothingos-installer
+Replaces: nothingos-installer
 Section: utils
 Priority: optional
 Description: Experimental Nothing OS V8 installer for Pixel 10
- Desktop front end for archive verification and guided cellular setup.
+ Single-action NOS5 desktop installer preview with guided cellular setup.
  Flashing is disabled until firmware qualification.
  Official Android SDK Platform-Tools must be installed separately.
 EOF
@@ -45,4 +47,4 @@ import ast, pathlib, sys
 ast.parse(pathlib.Path(sys.argv[1]).read_text())
 PY
 for f in auto-flash.sh install-ubuntu.sh build-dsds-candidate.sh; do bash -n "$f"; done
-dpkg-deb --root-owner-group --build "$pkg" "$out/nothingos-installer_0.1.0_all.deb"
+dpkg-deb --root-owner-group --build "$pkg" "$out/nothingos-installer_0.2.0_all.deb"
