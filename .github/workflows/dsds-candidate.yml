@@ -1,0 +1,50 @@
+name: Build NOS5 cellular-fix candidate
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/dsds-candidate.yml"
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install image tools
+        run: sudo apt-get update && sudo apt-get install -y xdelta3 e2fsprogs
+      - name: Download and verify original V8 archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p source output
+          gh release download v8-backup-20261208-090930 --repo "$GITHUB_REPOSITORY" --dir source --pattern "NothingOS-V8-frankel.tar.gz.part*" --pattern SHA256SUMS
+          cd source
+          printf "%s  SHA256SUMS\n" 7efe249137d741db07cc30ce9916cc151fe71e43ecb0bef3b36e1b1be03133f8 | sha256sum -c -
+          sha256sum -c SHA256SUMS
+          cat NothingOS-V8-frankel.tar.gz.part000 NothingOS-V8-frankel.tar.gz.part001 NothingOS-V8-frankel.tar.gz.part002 | gzip -dc | tar --no-same-owner --no-same-permissions -xf - NothingOS-V8-Clean
+          rm -f NothingOS-V8-frankel.tar.gz.part000 NothingOS-V8-frankel.tar.gz.part001 NothingOS-V8-frankel.tar.gz.part002
+      - name: Build DSDS default product image
+        shell: bash
+        run: bash build-dsds-candidate.sh source/NothingOS-V8-Clean output
+      - name: Create and verify compact binary delta
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=source/NothingOS-V8-Clean/images/product.img
+          patched=output/product-dsds-test.img
+          mkdir -p candidate
+          xdelta3 -e -s "$base" "$patched" candidate/product-dsds.xdelta
+          xdelta3 -d -s "$base" candidate/product-dsds.xdelta output/reconstructed.img
+          cmp "$patched" output/reconstructed.img
+          sha256sum "$base" "$patched" | sed -E "s@  .*/@  @" > candidate/image-hashes.txt
+          (cd candidate && sha256sum product-dsds.xdelta > SHA256SUMS)
+          printf "%s\n" "EXPERIMENTAL: default DSDS property candidate; AVB metadata is unchanged. Not hardware validated. Do not flash automatically." > candidate/STATUS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NOS5-DSDS-candidate
+          path: candidate/
+          if-no-files-found: error
