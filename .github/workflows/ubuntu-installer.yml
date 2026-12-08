@@ -1,0 +1,31 @@
+name: Package Ubuntu installer
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/ubuntu-installer.yml"
+      - "installer-gui.py"
+      - "build-desktop-deb.sh"
+      - "auto-flash.sh"
+      - "install-ubuntu.sh"
+      - "build-dsds-candidate.sh"
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash build-desktop-deb.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nothingos-ubuntu-installer
+          path: dist/*.deb
+      - name: Attach experimental app to existing private prerelease
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          asset="nothingos-installer_0.1.0_${GITHUB_SHA:0:8}_all.deb"
+          cp dist/nothingos-installer_0.1.0_all.deb "dist/$asset"
+          gh release upload v8-backup-20261208-090930 "dist/$asset" --repo "$GITHUB_REPOSITORY"
