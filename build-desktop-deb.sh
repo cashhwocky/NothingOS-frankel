@@ -8,23 +8,23 @@ work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 pkg="$work/pkg"
 install -d "$pkg/DEBIAN" "$pkg/usr/lib/nothingos-installer" "$pkg/usr/bin" "$pkg/usr/share/applications"
-for f in installer-gui.py auto-flash.sh install-ubuntu.sh build-dsds-candidate.sh reinstall-v8.sh; do
+for f in installer-gui.py auto-flash.sh install-ubuntu.sh build-dsds-candidate.sh; do
   install -m 0644 "$f" "$pkg/usr/lib/nothingos-installer/$f"
 done
 if [[ -f validated-firmware.tsv ]]; then install -m 0644 validated-firmware.tsv "$pkg/usr/lib/nothingos-installer/"; fi
 cat > "$pkg/DEBIAN/control" <<'EOF'
 Package: nothingos-frankel-installer
-Version: 0.3.0
+Version: 0.4.0
 Architecture: all
 Maintainer: NothingOS frankel project
-Depends: python3, python3-tk, bash, gh, coreutils, tar, gzip, grep, sed, e2fsprogs
+Depends: python3, python3-tk, bash, gh, coreutils, tar, gzip, grep, sed, e2fsprogs, xdelta3
 Conflicts: nothingos-installer
 Replaces: nothingos-installer
 Section: utils
 Priority: optional
 Description: Experimental Nothing OS V8 installer for Pixel 10
  Single-action NOS5 desktop installer preview with guided cellular setup.
- Limited matching-V8 reinstall; fresh installs remain gated.
+ Fresh-ROM Fastboot workflow; DSDS image qualification required.
  Official Android SDK Platform-Tools must be installed separately.
 EOF
 cat > "$pkg/usr/bin/nothingos-installer" <<'EOF'
@@ -46,5 +46,5 @@ python3 - "$pkg/usr/lib/nothingos-installer/installer-gui.py" <<'PY'
 import ast, pathlib, sys
 ast.parse(pathlib.Path(sys.argv[1]).read_text())
 PY
-for f in auto-flash.sh install-ubuntu.sh build-dsds-candidate.sh reinstall-v8.sh; do bash -n "$f"; done
-dpkg-deb --root-owner-group --build "$pkg" "$out/nothingos-installer_0.3.0_all.deb"
+for f in auto-flash.sh install-ubuntu.sh build-dsds-candidate.sh; do bash -n "$f"; done
+dpkg-deb --root-owner-group --build "$pkg" "$out/nothingos-installer_0.4.0_all.deb"
