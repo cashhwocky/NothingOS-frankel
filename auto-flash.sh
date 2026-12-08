@@ -42,8 +42,13 @@ if (( missing )); then
   gh release download "$TAG" --repo "$REPO" --dir "$ROOT" --pattern "NothingOS-V8-frankel.tar.gz.part*" --pattern SHA256SUMS --pattern NothingOS-V8-frankel-supplement.tar.gz --skip-existing
 fi
 if [[ "$MODE" == --reinstall ]]; then
-  bash "$HERE/reinstall-v8.sh" "$ROOT"
-  exit 0
+  fail "The reinstall-only preview is retired. Use the normal Fastboot installation workflow after qualification."
+fi
+if [[ "$MODE" == --flash ]]; then
+  [[ -f "$HERE/validated-firmware.tsv" ]] || fail "DSDS-fixed build is not qualified for flashing."
+  if [[ ! -f "$ROOT/product-dsds.xdelta" ]]; then
+    gh release download "$TAG" --repo "$REPO" --dir "$ROOT" --pattern product-dsds.xdelta --skip-existing
+  fi
 fi
 if [[ "$MODE" == --candidate ]]; then
   cd "$ROOT"
