@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Nothing OS V8 for Pixel 10 (frankel) — experimental installer.
 set -Eeuo pipefail
-trap 'echo "FAILED at line $LINENO. Do not reboot or switch slots blindly." >&2' ERR
+trap 'echo "FAILED at line $LINENO: $BASH_COMMAND. Do not reboot or switch slots blindly." >&2' ERR
 fail() { echo "STOP: $*" >&2; exit 1; }
 MODE="${1:---check}"
 [[ "$MODE" == --check || "$MODE" == --flash ]] || fail "Usage: bash install-ubuntu.sh [--check|--flash] ARCHIVE_DIRECTORY"
@@ -31,12 +31,12 @@ for i in "${!SUP_FILES[@]}"; do
   echo "$p: OK"
 done
 echo "=== Connect ONE unlocked Pixel 10 in bootloader Fastboot (Power + Volume Down) ==="
-mapfile -t devices < <("$FB_BIN" devices | awk 'NF >= 2 && $2 == "fastboot" {print $1}')
+mapfile -t devices < <("$FB_BIN" devices | awk 'NF >= 2 && ($2 == "fastboot" || $2 == "fastbootd") {print $1}')
 [[ ${#devices[@]} == 1 ]] || fail "Exactly one Fastboot device is required."
 FB=("$FB_BIN" -s "${devices[0]}")
 getvar() { local out; out="$(timeout 30 "${FB[@]}" getvar "$1" 2>&1)" || return 1; printf "%s\n" "$out" | tr -d "\r" | sed -E 's/^\(bootloader\)[[:space:]]*//' | awk -v key="$1: " 'index($0,key)==1 {print substr($0,length(key)+1); exit}'; }
 [[ "$(getvar product)" == frankel ]] || fail "Not Pixel 10 frankel."
-[[ "$(getvar is-userspace)" == no ]] || fail "Start in bootloader Fastboot, not fastbootd."
+[[ "$(getvar is-userspace)" == no ]] || fail "Phone detected in fastbootd. Select Reboot to bootloader, then rerun. No partitions written."
 [[ "$(getvar unlocked)" == yes ]] || fail "Unlocked bootloader required; this installer never unlocks or relocks."
 BL="$(getvar version-bootloader)"
 RADIO="$(getvar version-baseband)"
@@ -91,14 +91,25 @@ done
 echo "WARNING: ALL PERSONAL DATA WILL BE ERASED. Back up files and ensure eSIM reactivation is available."
 read -r -p "Type CLEAN INSTALL to continue: " consent
 [[ "$consent" == "CLEAN INSTALL" ]] || fail "Cancelled."
-wait_mode() { local want="$1"; for ((i=0;i<90;i++)); do if [[ "$(getvar is-userspace || true)" == "$want" ]]; then return; fi; sleep 2; done; fail "Device did not enter expected Fastboot mode."; }
+wait_mode() { local want="$1"; for ((i=0;i<30;i++)); do if [[ "$(getvar is-userspace || true)" == "$want" ]]; then return; fi; sleep 2; done; fail "Device did not enter expected Fastboot mode."; }
 "${FB[@]}" reboot fastboot
 wait_mode yes
 [[ "$(getvar product)" == frankel && "$(getvar current-slot)" == b && "$(getvar snapshot-update-status)" == none ]] || fail "Device state changed."
+total=0
 for p in "${LOGICAL[@]}"; do
+  total=$((total + $(stat -c%s "$(logicalimage "$p")")))
   [[ "$(getvar "is-logical:${p}_b")" == yes ]] || fail "Missing logical partition ${p}_b"
   current="$(getvar "partition-size:${p}_b")"; [[ "$current" =~ ^(0[xX][0-9a-fA-F]+|[0-9]+)$ ]] || fail "Unknown size of ${p}_b"
 done
+# Reject insufficient aggregate capacity before any partition resize. This is a necessary, not sufficient, allocation check.
+for p in "${LOGICAL[@]}"; do
+  other="$(getvar "partition-size:${p}_a")"
+  [[ "$other" =~ ^(0[xX][0-9a-fA-F]+|[0-9]+)$ ]] || fail "Cannot establish alternate-slot allocation for $p"
+  total=$((total + other))
+done
+super="$(getvar partition-size:super)"
+[[ "$super" =~ ^(0[xX][0-9a-fA-F]+|[0-9]+)$ ]] || fail "Cannot establish super capacity"
+(( total + 4194304 <= super )) || fail "Insufficient super capacity without modifying the other slot. No partition writes made."
 # Shrink first; never delete another slot or snapshot to make room.
 for p in "${LOGICAL[@]}"; do
   target="$(stat -c%s "$(logicalimage "$p")")"; current="$(getvar "partition-size:${p}_b")"
