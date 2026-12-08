@@ -30,6 +30,21 @@ jobs:
       - name: Build DSDS default product image
         shell: bash
         run: bash build-dsds-candidate.sh source/NothingOS-V8-Clean output
+      - name: Preserve independently built product image
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p full-candidate
+          gzip -1 -c output/product-dsds-test.img > full-candidate/product-dsds-test.img.gz
+          (cd full-candidate && sha256sum product-dsds-test.img.gz > SHA256SUMS)
+          cp output/product-dsds-test.sha256 full-candidate/
+          printf '%s\n' 'Experimental candidate only; AVB metadata unchanged; do not flash automatically.' > full-candidate/STATUS.txt
+          gzip -t full-candidate/product-dsds-test.img.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NOS5-DSDS-full-candidate
+          path: full-candidate/
+          if-no-files-found: error
       - name: Create and verify compact binary delta
         shell: bash
         run: |
@@ -37,8 +52,9 @@ jobs:
           base=source/NothingOS-V8-Clean/images/product.img
           patched=output/product-dsds-test.img
           mkdir -p candidate
-          xdelta3 -e -s "$base" "$patched" candidate/product-dsds.xdelta
-          xdelta3 -d -s "$base" candidate/product-dsds.xdelta output/reconstructed.img
+          xdelta3 -V
+          xdelta3 -e -B 67108864 -W 8388608 -s "$base" "$patched" candidate/product-dsds.xdelta 2>&1 | tee candidate/encode.log
+          xdelta3 -d -B 67108864 -s "$base" candidate/product-dsds.xdelta output/reconstructed.img 2>&1 | tee candidate/decode.log
           cmp "$patched" output/reconstructed.img
           sha256sum "$base" "$patched" | sed -E "s@  .*/@  @" > candidate/image-hashes.txt
           (cd candidate && sha256sum product-dsds.xdelta > SHA256SUMS)
@@ -48,3 +64,10 @@ jobs:
           name: NOS5-DSDS-candidate
           path: candidate/
           if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: NOS5-delta-diagnostics
+          path: candidate/*.log
+          if-no-files-found: ignore
