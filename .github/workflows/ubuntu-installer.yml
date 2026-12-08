@@ -1,6 +1,11 @@
 name: Package Ubuntu installer
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Attach a qualified desktop package to the private release
+        type: boolean
+        default: false
   push:
     paths:
       - ".github/workflows/ubuntu-installer.yml"
@@ -10,6 +15,7 @@ on:
       - "install-ubuntu.sh"
       - "build-dsds-candidate.sh"
       - "reinstall-v8.sh"
+      - "validated-firmware.tsv"
 permissions:
   contents: write
 jobs:
@@ -23,7 +29,7 @@ jobs:
           name: nothingos-ubuntu-installer
           path: dist/*.deb
       - name: Attach experimental app to existing private prerelease
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
