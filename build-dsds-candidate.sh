@@ -19,9 +19,14 @@ sudo mount -t ext4 -o loop,rw,nosuid,nodev,noexec "$WORK/product.img" "$MNT"
 sudo python3 - "$MNT" <<'PY'
 import os, pathlib, re, stat, sys
 root = pathlib.Path(sys.argv[1]).resolve()
-p = root / "etc/build.prop"
-if not p.is_file() or p.is_symlink() or not p.resolve().is_relative_to(root):
-    sys.exit("Canonical product/etc/build.prop unavailable; no candidate generated.")
+candidates = [root / "etc/build.prop", root / "build.prop"]
+p = next((p for p in candidates if p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(root)), None)
+if p is None:
+    sys.exit("No canonical product build.prop found; no candidate generated.")
+print("Patching:", p.relative_to(root))
+for other in candidates:
+    if other != p and other.is_file() and not other.is_symlink() and re.search(rb"(?m)^[ \t]*persist\.radio\.multisim\.config[ \t]*=", other.read_bytes()):
+        sys.exit("Conflicting legacy product property definition; inspect manually.")
 original = p.read_bytes()
 key = b"persist.radio.multisim.config"
 pattern = rb"(?m)^[ \t]*" + re.escape(key) + rb"[ \t]*=[^\r\n]*"
