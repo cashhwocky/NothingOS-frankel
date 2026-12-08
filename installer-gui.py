@@ -57,7 +57,7 @@ class App:
         art.create_text(75,52,text="5",fill=FG,font=("Sans",35,"bold"))
         tk.Label(main,text="Nothing OS", bg=BG, fg=FG,font=("Sans",28,"bold")).pack()
         tk.Label(main,text="For Google Pixel 10",bg=BG,fg=MUTED,font=("Sans",12)).pack(pady=(4,17))
-        self.status = tk.StringVar(value=("Start Nothing OS and connect with USB debugging enabled." if not self.qualified else "Connect your Pixel 10 in Fastboot mode."))
+        self.status = tk.StringVar(value="Connect your unlocked Pixel 10 in Fastboot mode.")
         tk.Label(main,textvariable=self.status,bg=BG,fg=FG,font=("Sans",11),
                  justify="center",wraplength=415).pack(fill="x",pady=(0,14))
         self.button = ttk.Button(main,text="Install NOS5",style="Install.TButton",command=self.begin)
@@ -67,7 +67,7 @@ class App:
         self.bar = ttk.Progressbar(main,mode="indeterminate",style="Installer.Horizontal.TProgressbar")
         self.bar.pack(fill="x",pady=(6,6))
         self.bar.pack_forget()
-        self.note = tk.Label(main,text=("Test version • Reinstall on existing V8 only" if not self.qualified else
+        self.note = tk.Label(main,text=("Developer build • DSDS-fixed image pending qualification" if not self.qualified else
                                         "Experimental port • firmware checked before installation"),
                              bg=BG,fg=MUTED,font=("Sans",10),wraplength=415)
         self.note.pack(pady=(4,0))
@@ -81,12 +81,6 @@ class App:
 
     def begin(self):
         if self.busy:
-            return
-        if not self.qualified:
-            if messagebox.askyesno("Clean reinstall?",
-                "This test version reinstalls the archived ROM only on a Pixel 10 already running the matching V8 build. It erases all personal data. Cellular may require enabling DSDS again. Back up your data and confirm you can reactivate your eSIM before continuing.",
-                icon="warning", default="no"):
-                self.start("--reinstall")
             return
         self.start("--check")
 
@@ -151,7 +145,9 @@ class App:
                     self.bar.stop()
                     self.bar.pack_forget()
                     self.button.configure(state="normal")
-                    if rc==0 and mode=="--check":
+                    if rc==0 and mode=="--check" and not self.qualified:
+                        self.status.set("Device baseline matches. The cellular-fixed image is not qualified yet; no phone changes made.")
+                    elif rc==0 and mode=="--check":
                         self.status.set("Files verified. The installer will check compatibility before writing.")
                         if messagebox.askyesno("Erase your phone?",
                             "This clean installation erases all personal data. Confirm your backup, eSIM recovery access, and compatible recovery option. Continue?",
