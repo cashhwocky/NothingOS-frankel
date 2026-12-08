@@ -27,8 +27,8 @@ class App:
     def __init__(self, root):
         self.root = root
         self.root.title("NOS5 Installer")
-        self.root.geometry("540x470")
-        self.root.minsize(500, 440)
+        self.root.geometry("560x520")
+        self.root.minsize(500, 500)
         self.root.configure(bg=BG)
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.busy = False
@@ -57,7 +57,7 @@ class App:
         art.create_text(75,52,text="5",fill=FG,font=("Sans",35,"bold"))
         tk.Label(main,text="Nothing OS", bg=BG, fg=FG,font=("Sans",28,"bold")).pack()
         tk.Label(main,text="For Google Pixel 10",bg=BG,fg=MUTED,font=("Sans",12)).pack(pady=(4,17))
-        self.status = tk.StringVar(value="Connect your Pixel 10 in Fastboot mode.")
+        self.status = tk.StringVar(value=("Start Nothing OS and connect with USB debugging enabled." if not self.qualified else "Connect your Pixel 10 in Fastboot mode."))
         tk.Label(main,textvariable=self.status,bg=BG,fg=FG,font=("Sans",11),
                  justify="center",wraplength=415).pack(fill="x",pady=(0,14))
         self.button = ttk.Button(main,text="Install NOS5",style="Install.TButton",command=self.begin)
@@ -67,7 +67,7 @@ class App:
         self.bar = ttk.Progressbar(main,mode="indeterminate",style="Installer.Horizontal.TProgressbar")
         self.bar.pack(fill="x",pady=(6,6))
         self.bar.pack_forget()
-        self.note = tk.Label(main,text=("Developer preview — installation not yet available." if not self.qualified else
+        self.note = tk.Label(main,text=("Test version • Reinstall on existing V8 only" if not self.qualified else
                                         "Experimental port • firmware checked before installation"),
                              bg=BG,fg=MUTED,font=("Sans",10),wraplength=415)
         self.note.pack(pady=(4,0))
@@ -83,9 +83,10 @@ class App:
         if self.busy:
             return
         if not self.qualified:
-            self.status.set("Installation is not available in this preview. Your phone has not been changed.")
-            messagebox.showinfo("Installation not available",
-                                "The ROM is still being tested for firmware compatibility and automatic cellular setup. This preview cannot install it yet. No downloads or device changes are needed.")
+            if messagebox.askyesno("Clean reinstall?",
+                "This test version reinstalls the archived ROM only on a Pixel 10 already running the matching V8 build. It erases all personal data. Cellular may require enabling DSDS again. Back up your data and confirm you can reactivate your eSIM before continuing.",
+                icon="warning", default="no"):
+                self.start("--reinstall")
             return
         self.start("--check")
 
@@ -96,6 +97,7 @@ class App:
         self.button.configure(state="disabled")
         self.status.set({"--check":"Preparing your phone and downloading Nothing OS…",
                          "--flash":"Installing Nothing OS. Keep your phone connected.",
+                         "--reinstall":"Verifying and reinstalling Nothing OS. Keep your phone connected.",
                          "--postboot":"Checking cellular service…"}[mode])
         self.bar.pack(fill="x",before=self.note,pady=(6,6))
         self.bar.start(12)
@@ -107,10 +109,10 @@ class App:
             args = ["bash",str(BACKEND),mode]
             if mode != "--postboot":
                 args.append(str(self.folder))
-            with subprocess.Popen(args, stdin=subprocess.PIPE if mode=="--flash" else subprocess.DEVNULL,
+            with subprocess.Popen(args, stdin=subprocess.PIPE if mode in ("--flash","--reinstall") else subprocess.DEVNULL,
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                   text=True, errors="replace", bufsize=1, cwd=HERE) as proc:
-                if mode=="--flash":
+                if mode in ("--flash","--reinstall"):
                     proc.stdin.write("CLEAN INSTALL\n")
                     proc.stdin.close()
                 for line in proc.stdout:
@@ -157,8 +159,8 @@ class App:
                             self.start("--flash")
                         else:
                             self.status.set("Installation cancelled. Your phone has not been changed.")
-                    elif rc==0 and mode=="--flash":
-                        self.status.set("Flash completed. Follow the reboot instructions in Help > Technical details.")
+                    elif rc==0 and mode in ("--flash","--reinstall"):
+                        self.status.set("Installation commands completed. Complete setup and check cellular service. See Help if needed.")
                     elif rc==0 and mode=="--postboot":
                         self.status.set("SIM detected. Test a call and mobile data.")
                     elif rc==3 and mode=="--postboot":
