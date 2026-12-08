@@ -18,6 +18,18 @@ for p in "${PARTS[@]}"; do [[ -f "$ROOT/$p" ]] || fail "Missing $p"; done
 (cd "$ROOT"; for p in "${PARTS[@]}"; do grep -E "^[0-9a-fA-F]{64}  ${p//./\\.}$" SHA256SUMS || exit 1; done | sha256sum -c -)
 ARCHIVE_MANIFEST="$(sha256sum "$ROOT/SHA256SUMS" | cut -d" " -f1)"
 echo "Archive manifest SHA256: $ARCHIVE_MANIFEST"
+[[ "$ARCHIVE_MANIFEST" == 7efe249137d741db07cc30ce9916cc151fe71e43ecb0bef3b36e1b1be03133f8 ]] || fail "Unexpected V8 archive manifest."
+SUP="$ROOT/NothingOS-V8-frankel-supplement.tar.gz"
+[[ -f "$SUP" ]] || fail "Missing supplementary release archive."
+SUP_FILES=(system_dlkm.img vendor_dlkm.img vbmeta_vendor.img pvmfw.img)
+SUP_HASHES=(ebdee2dc7a88d59468bfad8335e845750e0d64b30bdecb899a1dd279fdac9498 1a2fd255e3420460902e46f134741e023ccc663f000c40416f9d94431d9808e5 0bc587d914da8506d09bfefac50841f6bb37d1852e3da5a7dc33627079ed6341 bfd7ef3326dea8f151ee3768eba15dbea730240cb04aacde4bdcda7effafe910)
+echo "=== Verify supplementary images ==="
+for i in "${!SUP_FILES[@]}"; do
+  p="${SUP_FILES[i]}"
+  hash="$(tar -xOzf "$SUP" "$p" | sha256sum | cut -d" " -f1)"
+  [[ "$hash" == "${SUP_HASHES[i]}" ]] || fail "Supplement image checksum mismatch: $p"
+  echo "$p: OK"
+done
 echo "=== Connect ONE unlocked Pixel 10 in bootloader Fastboot (Power + Volume Down) ==="
 mapfile -t devices < <("$FB_BIN" devices | awk 'NF >= 2 && $2 == "fastboot" {print $1}')
 [[ ${#devices[@]} == 1 ]] || fail "Exactly one Fastboot device is required."
@@ -50,16 +62,24 @@ ROM="$WORK/NothingOS-V8-Clean"
 BOOT="$WORK/ubuntu-touch-frankel/native-port/frankel-backup-20261208-023641"
 (cd "$ROM" && sha256sum -c SHA256SUMS)
 (cd "$BOOT" && sha256sum -c SHA256SUMS)
-LOGICAL=(system product system_ext vendor)
-PHYSICAL=(boot init_boot dtbo vendor_kernel_boot vendor_boot vbmeta vbmeta_system)
-bootimage() { if [[ "$1" == vendor_boot ]]; then printf "%s\n" "$ROM/images/vendor_boot.img"; else printf "%s\n" "$BOOT/${1}_b.img"; fi; }
+mkdir "$WORK/supplement"
+for i in "${!SUP_FILES[@]}"; do
+  p="${SUP_FILES[i]}"
+  tar -xOzf "$SUP" "$p" > "$WORK/supplement/$p"
+  printf "%s  %s\n" "${SUP_HASHES[i]}" "$WORK/supplement/$p" | sha256sum -c -
+done
+LOGICAL=(system product system_ext vendor system_dlkm vendor_dlkm)
+PHYSICAL=(boot init_boot dtbo vendor_kernel_boot vendor_boot vbmeta vbmeta_system vbmeta_vendor)
+# pvmfw is archived only; compatibility with installed pvmfw must be established separately.
+logicalimage() { case "$1" in system_dlkm|vendor_dlkm) printf "%s\n" "$WORK/supplement/$1.img";; *) printf "%s\n" "$ROM/images/$1.img";; esac; }
+bootimage() { case "$1" in vendor_boot) printf "%s\n" "$ROM/images/vendor_boot.img";; vbmeta_vendor) printf "%s\n" "$WORK/supplement/vbmeta_vendor.img";; *) printf "%s\n" "$BOOT/${1}_b.img";; esac; }
 for p in "${PHYSICAL[@]}"; do
   img="$(bootimage "$p")"; [[ -s "$img" ]] || fail "Missing $img"
   size="$(getvar "partition-size:${p}_b")"; [[ "$size" =~ ^(0[xX][0-9a-fA-F]+|[0-9]+)$ ]] || fail "Unknown size of ${p}_b"
   (( $(stat -c%s "$img") <= size )) || fail "Image too large for ${p}_b"
 done
 for p in "${LOGICAL[@]}"; do
-  img="$ROM/images/$p.img"; [[ -s "$img" ]] || fail "Missing $img"
+  img="$(logicalimage "$p")"; [[ -s "$img" ]] || fail "Missing $img"
   python3 - "$img" <<'PY'
 import os, sys
 p=sys.argv[1]
@@ -81,14 +101,14 @@ for p in "${LOGICAL[@]}"; do
 done
 # Shrink first; never delete another slot or snapshot to make room.
 for p in "${LOGICAL[@]}"; do
-  target="$(stat -c%s "$ROM/images/$p.img")"; current="$(getvar "partition-size:${p}_b")"
+  target="$(stat -c%s "$(logicalimage "$p")")"; current="$(getvar "partition-size:${p}_b")"
   if (( current > target )); then "${FB[@]}" resize-logical-partition "${p}_b" "$target"; fi
 done
 for p in "${LOGICAL[@]}"; do
-  target="$(stat -c%s "$ROM/images/$p.img")"; current="$(getvar "partition-size:${p}_b")"
+  target="$(stat -c%s "$(logicalimage "$p")")"; current="$(getvar "partition-size:${p}_b")"
   if (( current != target )); then "${FB[@]}" resize-logical-partition "${p}_b" "$target"; fi
 done
-for p in "${LOGICAL[@]}"; do "${FB[@]}" flash "${p}_b" "$ROM/images/$p.img"; done
+for p in "${LOGICAL[@]}"; do "${FB[@]}" flash "${p}_b" "$(logicalimage "$p")"; done
 "${FB[@]}" reboot bootloader
 wait_mode no
 [[ "$(getvar product)" == frankel && "$(getvar current-slot)" == b && "$(getvar version-bootloader)" == "$BL" && "$(getvar version-baseband)" == "$RADIO" ]] || fail "Device state changed."
